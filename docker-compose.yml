@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  flutter-jobs-scraper:
+    build: .
+    container_name: flutter-jobs-bot
+    environment:
+      - TWITTER_API_KEY=${TWITTER_API_KEY}
+      - TWITTER_API_SECRET=${TWITTER_API_SECRET}
+      - TWITTER_ACCESS_TOKEN=${TWITTER_ACCESS_TOKEN}
+      - TWITTER_ACCESS_TOKEN_SECRET=${TWITTER_ACCESS_TOKEN_SECRET}
+      - TWITTER_BEARER_TOKEN=${TWITTER_BEARER_TOKEN}
+    volumes:
+      - ./logs:/app/logs
+      - ./posted_jobs.json:/app/posted_jobs.json
+    restart: unless-stopped
+    # For scheduled execution, use a cron-like scheduler
+    # This runs once and exits - use with external scheduler
+    
+  # Optional: Add a scheduler service
+  scheduler:
+    image: mcuadros/ofelia:latest
+    container_name: flutter-jobs-scheduler
+    depends_on:
+      - flutter-jobs-scraper
+    command: daemon --docker
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      ofelia.job-run.flutter-scraper.schedule: "0 9 * * *"  # Daily at 9 AM
+      ofelia.job-run.flutter-scraper.container: "flutter-jobs-bot"
+      ofelia.job-run.flutter-scraper.command: "python main.py --once"
+    restart: unless-stopped
